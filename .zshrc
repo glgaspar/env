@@ -127,6 +127,15 @@ alias ts="tmux-sessionizer"
 alias lgit="lazygit"
 alias lsql="lazysql"
 
+spf() {
+    export SPF_LAST_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/superfile/lastdir"
+    command spf "$@"
+    [ ! -f "$SPF_LAST_DIR" ] || {
+        . "$SPF_LAST_DIR"
+        rm -f -- "$SPF_LAST_DIR" > /dev/null
+    }
+}
+
 # To customize prompt, run `p10k configure` or edit ~/.p10k.zsh.
 [[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
 
@@ -134,7 +143,10 @@ export NVM_DIR="$HOME/.nvm"
 [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
 [ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
 
+export PATH="$PATH:$(ruby -e 'print Gem.user_dir')/bin"
 GOROOT=/usr/local/go
 GOPATH=~/go
 PATH=$PATH:$GOROOT/bin:$GOPATH/bin
 PATH=$PATH:~/tmux-sessionizer
+PATH=$PATH:/opt/zig
+export PATH="$HOME/.local/bin:$PATH"

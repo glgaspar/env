@@ -78,6 +78,13 @@ git clone --depth=1 https://github.com/romkatv/powerlevel10k.git ${ZSH_CUSTOM:-$
 
 sudo gem install colorls
 
+mkdir -p ~/.local/bin
+cat << 'EOF' > ~/.local/bin/lst
+#!/bin/zsh
+colorls --sd -a --tree=5 "$@"
+EOF
+chmod +x ~/.local/bin/lst
+ln -sf ~/.local/bin/lst ~/.local/bin/tree
 
 git clone https://github.com/ThePrimeagen/tmux-sessionizer.git
 mv -f tmux-sessionizer ~/tmux-sessionizer
@@ -87,6 +94,9 @@ echo "Oh My Tmux? (y/n)"
 read oh_my_tmux
 if [[ "$oh_my_tmux" == "y" ]]; then
     curl -fsSL "https://github.com/gpakosz/.tmux/raw/refs/heads/master/install.sh#$(date +%s)" | bash       
+    mkdir -p ~/.config/tmux
+    cp -f .tmux.conf.local ~/.config/tmux/tmux.conf.local
+    cp -f .tmux.conf.local ~/.tmux.conf.local
 fi
 
 echo "Are you using Grub? (y/n)"
@@ -160,6 +170,28 @@ if [[ "$k9s_install" == "y" ]]; then
         sudo install ~/go/bin/k9s /usr/local/bin/
     elif [[ "$os" == "a" ]]; then
         sudo pacman -S --noconfirm k9s
+    fi
+fi
+
+echo "Do you want to install superfile (Terminal File Manager)? (y/n)"
+read spf_install
+if [[ "$spf_install" == "y" ]]; then
+    if [[ "$os" == "d" ]]; then
+        SPF_VERSION=$(curl -s "https://api.github.com/repos/yorukot/superfile/releases/latest" | grep -Po '"tag_name": *"v\K[^"]*')
+        curl -Lo superfile.tar.gz "https://github.com/yorukot/superfile/releases/download/v${SPF_VERSION}/superfile-linux-v${SPF_VERSION}-amd64.tar.gz"
+        tar xf superfile.tar.gz ./dist/superfile-linux-v${SPF_VERSION}-amd64/spf
+        sudo install ./dist/superfile-linux-v${SPF_VERSION}-amd64/spf /usr/local/bin/
+        sudo ln -sf /usr/local/bin/spf /usr/local/bin/superfile
+        rm -rf superfile.tar.gz ./dist
+    elif [[ "$os" == "a" ]]; then
+        sudo pacman -S --noconfirm superfile
+        sudo ln -sf /usr/bin/spf /usr/local/bin/superfile 2>/dev/null || true
+    fi
+
+    # Apply superfile configuration and morgan-codes theme
+    if [[ -d "./superfile" ]]; then
+        mkdir -p ~/.config/superfile/theme
+        cp -r ./superfile/* ~/.config/superfile/
     fi
 fi
 
