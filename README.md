@@ -18,13 +18,15 @@ This repository contains shell scripts to automate the installation and configur
   - Downloads and installs **Hack Nerd Font** for correct icon rendering.
   - Installs `colorls` (via RubyGems) for visually appealing directory listings.
 - **Workflow Utilities**: Sets up ThePrimeagen's tmux-sessionizer.
+- **Optional extras** (each asks y/n): TUI tools, git identity and `gh`, Go dev tools, kubectl, Ansible, DBeaver, MSSQL tools, Brave, AnyDesk, Teams and Remmina (flatpak), Obsidian, Syncthing, Tailscale.
+- **Linux Mint**: if it detects Mint, it offers to run `mint.sh`, which customizes Cinnamon (theme, top panel, gestures, power, Plank, Conky, Grub). Run it from inside the desktop session.
 
 ## Prerequisites
 
 Before running the setup, ensure you have the following files present in the same directory as `setup.sh`:
 
 1. `docker_debian.sh`: A companion script required for installing Docker on Debian systems. I copied it from the docker site, look it up if you don't trust me.
-2. `.zshrc`: Your custom Zsh configuration file. The script expects this to be present so it can move it to your home directory (`~/.zshrc`). The config I use is present in the repository, you may use it if you prefer.
+2. `.zshrc`: Your custom Zsh configuration file. The script expects this to be present so it can copy it to your home directory (`~/.zshrc`). The config I use is present in the repository, you may use it if you prefer.
 
 
 ## Usage

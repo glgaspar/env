@@ -1,18 +1,45 @@
 #!/bin/bash
 
+ask() { read -p "$1 (y/n) " answer; [[ "$answer" == "y" ]]; }
+
+pkg() {
+    if [[ "$os" == "d" ]]; then
+        sudo apt install -y "$@"
+    else
+        sudo pacman -S --needed --noconfirm "$@"
+    fi
+}
+
+aur() {
+    git clone "https://aur.archlinux.org/$1.git" "/tmp/$1"
+    (cd "/tmp/$1" && makepkg -sri --noconfirm)
+    rm -rf "/tmp/$1"
+}
+
+flatpak_install() {
+    pkg flatpak
+    sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+    sudo flatpak install -y flathub "$1"
+}
+
+deb_install() {
+    wget -qO /tmp/pkg.deb "$1"
+    sudo apt install -y /tmp/pkg.deb
+    rm -f /tmp/pkg.deb
+}
+
 echo "Select type of Linux: "
 echo "Arch (a)"
 echo "Debian (d)"
 read os
 
 if [[ "$os" == "d" ]];then
-    echo "Debian selected!" 
+    echo "Debian selected!"
     echo "Starting installation..."
 
     sudo apt update
     sudo apt upgrade
-    sudo apt install zsh -y
-    sudo apt install -y tmux fontconfig wget unzip curl
+    sudo apt install -y zsh git tmux fontconfig wget unzip curl
 
     echo "Installing latest Go..."
     GO_VERSION=$(curl -s "https://go.dev/VERSION?m=text" | head -n 1 | tr -d '\r')
@@ -26,8 +53,7 @@ if [[ "$os" == "d" ]];then
     curl -fsSL https://deb.nodesource.com/setup_lts.x | sudo -E bash -
     sudo apt install -y nodejs
     sudo bash ./docker_debian.sh
-    wget -O vscode.deb 'https://code.visualstudio.com/sha/download?build=stable&os=linux-deb-x64'
-    sudo apt install ./vscode.deb
+    deb_install 'https://code.visualstudio.com/sha/download?build=stable&os=linux-deb-x64'
     sudo apt install ruby-full
 
 elif [[ "$os" == "a" ]];then
@@ -38,17 +64,8 @@ elif [[ "$os" == "a" ]];then
     sudo pacman -S --needed --noconfirm base-devel git zsh tmux ruby ghostty fontconfig wget unzip nodejs-lts-krypton npm go
 
     echo "Installing Docker Desktop from AUR..."
-    git clone https://aur.archlinux.org/docker-desktop.git
-    cd docker-desktop
-    makepkg -sri --noconfirm
-    cd ..
-    rm -rf docker-desktop
-
-    git clone https://aur.archlinux.org/visual-studio-code-bin.git
-    cd visual-studio-code-bin
-    makepkg -sri --noconfirm
-    cd ..
-    rm -rf visual-studio-code-bin
+    aur docker-desktop
+    aur visual-studio-code-bin
 else
     echo "You chose poorly..."
     exit 1
@@ -88,20 +105,16 @@ ln -sf ~/.local/bin/lst ~/.local/bin/tree
 
 git clone https://github.com/ThePrimeagen/tmux-sessionizer.git
 mv -f tmux-sessionizer ~/tmux-sessionizer
-mv -f .zshrc ~/.zshrc
+cp -f .zshrc ~/.zshrc
 
-echo "Oh My Tmux? (y/n)"
-read oh_my_tmux
-if [[ "$oh_my_tmux" == "y" ]]; then
-    curl -fsSL "https://github.com/gpakosz/.tmux/raw/refs/heads/master/install.sh#$(date +%s)" | bash       
+if ask "Oh My Tmux?"; then
+    curl -fsSL "https://github.com/gpakosz/.tmux/raw/refs/heads/master/install.sh#$(date +%s)" | bash
     mkdir -p ~/.config/tmux
     cp -f .tmux.conf.local ~/.config/tmux/tmux.conf.local
     cp -f .tmux.conf.local ~/.tmux.conf.local
 fi
 
-echo "Are you using Grub? (y/n)"
-read grub
-if [[ "$grub" == "y" ]]; then
+if ask "Are you using Grub?"; then
     git clone https://github.com/vinceliuice/grub2-themes.git
     cd grub2-themes
     sudo ./install.sh -b -t tela vimix
@@ -109,73 +122,50 @@ if [[ "$grub" == "y" ]]; then
     rm -rf grub2-themes
 fi
 
-echo "Do you want to install the latest version of Neovim? (y/n)"
-read nvim
-if [[ "$nvim" == "y" ]]; then
-    if [[ "$os" == "d" ]]; then
-        sudo apt install -y neovim
-    elif [[ "$os" == "a" ]]; then
-        sudo pacman -S --needed --noconfirm neovim
-    fi
+if ask "Do you want to install the latest version of Neovim?"; then
+    pkg neovim
 fi
 
-echo "Do you want to install the latest version of JUI? (y/n)"
-read jui
-if [[ "$jui" == "y" ]]; then
-    go install github.com/glgaspar/jui@latest                                                                                                                                                                 15:14:05
+if ask "Do you want to install the latest version of JUI?"; then
+    go install github.com/glgaspar/jui@latest
     sudo install ~/go/bin/jui /usr/local/bin/
 fi
 
-echo "Do you want to install the latest version of Lazygit? (y/n)"
-read lazygit
-if [[ "$lazygit" == "y" ]]; then
+if ask "Do you want to install the latest version of Lazygit?"; then
     if [[ "$os" == "d" ]]; then
         LAZYGIT_VERSION=$(curl -s "https://api.github.com/repos/jesseduffield/lazygit/releases/latest" | \grep -Po '"tag_name": *"v\K[^"]*')
         curl -Lo lazygit.tar.gz "https://github.com/jesseduffield/lazygit/releases/download/v${LAZYGIT_VERSION}/lazygit_${LAZYGIT_VERSION}_Linux_x86_64.tar.gz"
         tar xf lazygit.tar.gz lazygit
         sudo install lazygit /usr/local/bin/
-        rm lazygit.tar.gz
-
-    elif [[ "$os" == "a" ]]; then
-        sudo pacman -S lazygit
+        rm lazygit.tar.gz lazygit
+    else
+        pkg lazygit
     fi
 fi
 
-echo "Do you want to install the latest version of Lazysql? (y/n)"
-read lazysql
-if [[ "$lazysql" == "y" ]]; then
+if ask "Do you want to install the latest version of Lazysql?"; then
     if [[ "$os" == "d" ]]; then
         go install github.com/jorgerojas26/lazysql@latest
         sudo install ~/go/bin/lazysql /usr/local/bin/
-    elif [[ "$os" == "a" ]]; then
-        sudo pacman -S lazysql
+    else
+        pkg lazysql
     fi
 fi
 
-echo "Do you want to install btop (System Monitor)? (y/n)"
-read btop_install
-if [[ "$btop_install" == "y" ]]; then
-    if [[ "$os" == "d" ]]; then
-        sudo apt install -y btop
-    elif [[ "$os" == "a" ]]; then
-        sudo pacman -S --noconfirm btop
-    fi
+if ask "Do you want to install btop (System Monitor)?"; then
+    pkg btop
 fi
 
-echo "Do you want to install k9s (Kubernetes TUI)? (y/n)"
-read k9s_install
-if [[ "$k9s_install" == "y" ]]; then
+if ask "Do you want to install k9s (Kubernetes TUI)?"; then
     if [[ "$os" == "d" ]]; then
         go install github.com/derailed/k9s@latest
         sudo install ~/go/bin/k9s /usr/local/bin/
-    elif [[ "$os" == "a" ]]; then
-        sudo pacman -S --noconfirm k9s
+    else
+        pkg k9s
     fi
 fi
 
-echo "Do you want to install superfile (Terminal File Manager)? (y/n)"
-read spf_install
-if [[ "$spf_install" == "y" ]]; then
+if ask "Do you want to install superfile (Terminal File Manager)?"; then
     if [[ "$os" == "d" ]]; then
         SPF_VERSION=$(curl -s "https://api.github.com/repos/yorukot/superfile/releases/latest" | grep -Po '"tag_name": *"v\K[^"]*')
         curl -Lo superfile.tar.gz "https://github.com/yorukot/superfile/releases/download/v${SPF_VERSION}/superfile-linux-v${SPF_VERSION}-amd64.tar.gz"
@@ -183,8 +173,8 @@ if [[ "$spf_install" == "y" ]]; then
         sudo install ./dist/superfile-linux-v${SPF_VERSION}-amd64/spf /usr/local/bin/
         sudo ln -sf /usr/local/bin/spf /usr/local/bin/superfile
         rm -rf superfile.tar.gz ./dist
-    elif [[ "$os" == "a" ]]; then
-        sudo pacman -S --noconfirm superfile
+    else
+        pkg superfile
         sudo ln -sf /usr/bin/spf /usr/local/bin/superfile 2>/dev/null || true
     fi
 
@@ -193,6 +183,117 @@ if [[ "$spf_install" == "y" ]]; then
         mkdir -p ~/.config/superfile/theme
         cp -r ./superfile/* ~/.config/superfile/
     fi
+fi
+
+if ask "Set global git name and email?"; then
+    read -p "Name: " git_name
+    read -p "Email: " git_email
+    git config --global user.name "$git_name"
+    git config --global user.email "$git_email"
+fi
+
+if ask "Do you want to install the GitHub CLI (gh) and log in?"; then
+    if [[ "$os" == "d" ]]; then pkg gh; else pkg github-cli; fi
+    gh auth login
+    gh auth setup-git
+fi
+
+if ask "Do you want to install fzf, ripgrep and xclip?"; then
+    pkg fzf ripgrep xclip
+fi
+
+if ask "Do you want to install Go dev tools (air, dlv, gopls, staticcheck, grpcurl)?"; then
+    go install github.com/air-verse/air@latest
+    go install github.com/go-delve/delve/cmd/dlv@latest
+    go install golang.org/x/tools/gopls@latest
+    go install honnef.co/go/tools/cmd/staticcheck@latest
+    go install github.com/fullstorydev/grpcurl/cmd/grpcurl@latest
+fi
+
+if ask "Do you want to install kubectl?"; then
+    curl -Lo /tmp/kubectl "https://dl.k8s.io/release/$(curl -Ls https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+    sudo install /tmp/kubectl /usr/local/bin/
+    rm /tmp/kubectl
+fi
+
+if ask "Do you want to install Ansible and sshpass?"; then
+    pkg ansible sshpass
+fi
+
+if ask "Do you want to install DBeaver CE?"; then
+    if [[ "$os" == "d" ]]; then
+        deb_install https://dbeaver.io/files/dbeaver-ce_latest_amd64.deb
+    else
+        pkg dbeaver
+    fi
+fi
+
+if ask "Do you want to install the MSSQL ODBC driver and tools (sqlcmd)?"; then
+    if [[ "$os" == "d" ]]; then
+        # Mint keeps the Ubuntu version it is based on in upstream-release
+        UBUNTU_VERSION=$(. /etc/upstream-release/lsb-release 2>/dev/null && echo "$DISTRIB_RELEASE" || (. /etc/os-release && echo "$VERSION_ID"))
+        deb_install "https://packages.microsoft.com/config/ubuntu/${UBUNTU_VERSION}/packages-microsoft-prod.deb"
+        sudo apt update
+        sudo ACCEPT_EULA=Y apt install -y msodbcsql17 mssql-tools unixodbc-dev
+    else
+        pkg unixodbc
+        aur msodbcsql17
+        aur mssql-tools
+    fi
+fi
+
+if ask "Do you want to install Brave?"; then
+    if [[ "$os" == "d" ]]; then
+        sudo curl -fsSLo /usr/share/keyrings/brave-browser-archive-keyring.gpg https://brave-browser-apt-release.s3.brave.com/brave-browser-archive-keyring.gpg
+        sudo curl -fsSLo /etc/apt/sources.list.d/brave-browser-release.sources https://brave-browser-apt-release.s3.brave.com/brave-browser.sources
+        sudo apt update
+        pkg brave-browser
+    else
+        aur brave-bin
+    fi
+fi
+
+if ask "Do you want to install AnyDesk?"; then
+    if [[ "$os" == "d" ]]; then
+        sudo install -m 0755 -d /etc/apt/keyrings
+        sudo curl -fsSLo /etc/apt/keyrings/keys.anydesk.com.asc https://keys.anydesk.com/repos/DEB-GPG-KEY
+        echo "deb [signed-by=/etc/apt/keyrings/keys.anydesk.com.asc] https://deb.anydesk.com all main" | sudo tee /etc/apt/sources.list.d/anydesk-stable.list > /dev/null
+        sudo apt update
+        pkg anydesk
+    else
+        aur anydesk-bin
+    fi
+fi
+
+if ask "Do you want to install Teams for Linux (flatpak)?"; then
+    flatpak_install com.github.IsmaelMartinez.teams_for_linux
+fi
+
+if ask "Do you want to install Remmina (flatpak)?"; then
+    flatpak_install org.remmina.Remmina
+fi
+
+if ask "Do you want to install Obsidian?"; then
+    if [[ "$os" == "d" ]]; then
+        deb_install "$(curl -s https://api.github.com/repos/obsidianmd/obsidian-releases/releases/latest | grep -Po '"browser_download_url": *"\K[^"]*amd64\.deb')"
+    else
+        pkg obsidian
+    fi
+fi
+
+if ask "Do you want to install Syncthing (runs as a user service)?"; then
+    pkg syncthing
+    systemctl --user enable --now syncthing.service
+fi
+
+if ask "Do you want to install Tailscale and log in?"; then
+    curl -fsSL https://tailscale.com/install.sh | sh
+    sudo systemctl enable --now tailscaled
+    sudo tailscale up
+fi
+
+if grep -q '^ID=linuxmint' /etc/os-release && ask "I see you're running Mint, want to customize it?"; then
+    bash ./mint.sh
 fi
 
 echo "Installation complete! Please restart your terminal to apply changes."

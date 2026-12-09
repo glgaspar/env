@@ -149,4 +149,5 @@ GOPATH=~/go
 PATH=$PATH:$GOROOT/bin:$GOPATH/bin
 PATH=$PATH:~/tmux-sessionizer
 PATH=$PATH:/opt/zig
+PATH=$PATH:/opt/mssql-tools/bin
 export PATH="$HOME/.local/bin:$PATH"
