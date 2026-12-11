@@ -1,14 +1,41 @@
 #!/bin/bash
 # Cinnamon desktop customization for Linux Mint. Run inside the desktop session.
+# ./mint.sh shows a checklist; ./mint.sh theme panel ... runs those items; --choose only prints the picks (setup.sh uses it).
+cd "$(dirname "$0")"
 
-ask() { read -p "$1 (y/n) " answer; [[ "$answer" == "y" ]]; }
+choose() {
+    whiptail --title "$1" --separate-output --checklist "Space toggles, Enter confirms" \
+        $(($(tput lines) - 4)) 100 $(($(tput lines) - 12)) "${@:2}" 3>&1 1>&2 2>&3
+}
+want() { grep -qx "$1" <<< "$selected"; }
+
+items=(
+    theme    "Theme: Mint-Y-Dark-Pink, Mint-Y-Pink icons, Bibata cursor" ON
+    panel    "Single 20px autohiding top panel" ON
+    alttab   "Alt-tab with icons and thumbnails, current workspace only" ON
+    gestures "Touchpad gestures" ON
+    power    "Never sleep, blank or lock; ignore closing the lid" ON
+    numlock  "Numlock on at login" ON
+    terminal "GNOME Terminal runs zsh" ON
+    plank    "Plank dock" ON
+    ccd      "Centered Cinnamon Dock extension" OFF
+    conky    "Conky + config, started at login" ON
+    grub     "Grub 10 second timeout" ON
+)
+
+if [[ "$1" == "--choose" ]]; then
+    choose "Mint customizations" "${items[@]}"
+    exit
+fi
+selected=$(printf '%s\n' "$@")
+[[ -z "$selected" ]] && { selected=$(choose "Mint customizations" "${items[@]}") || exit 1; }
 
 autostart() {
     mkdir -p ~/.config/autostart
     printf '[Desktop Entry]\nType=Application\nName=%s\nExec=%s\nTerminal=false\nX-GNOME-Autostart-enabled=true\nX-GNOME-Autostart-Delay=%s\n' "$1" "$2" "$3" > ~/.config/autostart/$1.desktop
 }
 
-if ask "Apply theme (Mint-Y-Dark-Pink, Mint-Y-Pink icons, Bibata cursor)?"; then
+if want theme; then
     for schema in org.cinnamon.desktop.interface org.gnome.desktop.interface; do
         gsettings set $schema gtk-theme 'Mint-Y-Dark-Pink'
         gsettings set $schema icon-theme 'Mint-Y-Pink'
@@ -17,7 +44,7 @@ if ask "Apply theme (Mint-Y-Dark-Pink, Mint-Y-Pink icons, Bibata cursor)?"; then
     gsettings set org.cinnamon.theme name 'Mint-Y-Dark-Pink'
 fi
 
-if ask "Use a single 20px autohiding top panel (menu left, clock center, tray right)?"; then
+if want panel; then
     gsettings set org.cinnamon panels-enabled "['1:0:top']"
     gsettings set org.cinnamon panels-height "['1:20']"
     gsettings set org.cinnamon panels-autohide "['1:true']"
@@ -25,12 +52,12 @@ if ask "Use a single 20px autohiding top panel (menu left, clock center, tray ri
     gsettings set org.cinnamon next-applet-id 16
 fi
 
-if ask "Alt-tab with icons and thumbnails, current workspace only?"; then
+if want alttab; then
     gsettings set org.cinnamon alttab-switcher-style 'icons+thumbnails'
     gsettings set org.cinnamon alttab-switcher-show-all-workspaces false
 fi
 
-if ask "Set touchpad gestures (2 fingers tile, 3 workspaces/expo, 4 volume, 3-finger tap play/pause)?"; then
+if want gestures; then
     while read -r key action; do
         gsettings set org.cinnamon.gestures "$key" "$action::end"
     done << 'EOF'
@@ -50,7 +77,7 @@ tap-3 MEDIA_PLAY_PAUSE
 EOF
 fi
 
-if ask "Never sleep, blank the screen or lock, and ignore closing the lid?"; then
+if want power; then
     power=org.cinnamon.settings-daemon.plugins.power
     gsettings set $power lid-close-ac-action 'nothing'
     gsettings set $power lid-close-battery-action 'nothing'
@@ -61,18 +88,18 @@ if ask "Never sleep, blank the screen or lock, and ignore closing the lid?"; the
     gsettings set org.cinnamon.desktop.session idle-delay 0
 fi
 
-if ask "Turn numlock on at login?"; then
+if want numlock; then
     gsettings set org.cinnamon.desktop.peripherals.keyboard numlock-state true
 fi
 
-if ask "Make GNOME Terminal run zsh?"; then
+if want terminal; then
     profile=$(gsettings get org.gnome.Terminal.ProfilesList default | tr -d "'")
     path="org.gnome.Terminal.Legacy.Profile:/org/gnome/terminal/legacy/profiles:/:$profile/"
     gsettings set "$path" use-custom-command true
     gsettings set "$path" custom-command 'zsh'
 fi
 
-if ask "Install and configure the Plank dock?"; then
+if want plank; then
     sudo apt install -y plank
     dock=net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/
     launchers=~/.config/plank/dock1/launchers
@@ -97,7 +124,7 @@ if ask "Install and configure the Plank dock?"; then
     autostart plank plank 0
 fi
 
-if ask "Install the Centered Cinnamon Dock extension?"; then
+if want ccd; then
     wget -qO /tmp/ccd.zip "https://cinnamon-spices.linuxmint.com/files/extensions/centered-cinnamon-dock@mostlynick3.zip"
     mkdir -p ~/.local/share/cinnamon/extensions
     unzip -q -o /tmp/ccd.zip -d ~/.local/share/cinnamon/extensions/
@@ -105,12 +132,17 @@ if ask "Install the Centered Cinnamon Dock extension?"; then
     gsettings set org.cinnamon enabled-extensions "['centered-cinnamon-dock@mostlynick3']"
 fi
 
-if ask "Install Conky and start it at login?"; then
+if want conky; then
     sudo apt install -y conky-all
+    # the config was made on the old laptop: point it at this machine's network interfaces
+    mkdir -p ~/.config/conky
+    wired=$(ls /sys/class/net | grep -m1 '^en')
+    wifi=$(ls /sys/class/net | grep -m1 '^wl')
+    sed -e "s/enp2s0/${wired:-enp2s0}/g" -e "s/wlp0s20f3/${wifi:-wlp0s20f3}/g" conky/conky.conf > ~/.config/conky/conky.conf
     autostart conky "conky --daemonize --pause=1" 15
 fi
 
-if ask "Give Grub a 10 second timeout?"; then
+if want grub; then
     sudo sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=10/' /etc/default/grub
     sudo update-grub
 fi

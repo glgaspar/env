@@ -4,7 +4,8 @@ This repository contains shell scripts to automate the installation and configur
 
 ## Features
 
-- **OS Support**: Interactive prompt to choose between Arch and Debian installation paths.
+- **OS Support**: Detects Arch (pacman) or Debian-based (apt) on its own.
+- **Pick first, then walk away**: a checklist up front lets you choose the optional extras (and the Mint customizations); after that it runs unattended. Only the `gh` and Tailscale logins need you, and they run last.
 - **Core Utilities**: Installs essential terminal tools like `zsh` and `tmux`.
 - **Development Tools**: Installs the LTS versions of Node.js, npm, and Golang.
 - **Docker Setup**: Installs Docker, starts and enables the `docker.service`, and automatically adds the current user to the `docker` group.
@@ -18,8 +19,8 @@ This repository contains shell scripts to automate the installation and configur
   - Downloads and installs **Hack Nerd Font** for correct icon rendering.
   - Installs `colorls` (via RubyGems) for visually appealing directory listings.
 - **Workflow Utilities**: Sets up ThePrimeagen's tmux-sessionizer.
-- **Optional extras** (each asks y/n): TUI tools, git identity and `gh`, Go dev tools, kubectl, Ansible, DBeaver, MSSQL tools, Brave, AnyDesk, Teams and Remmina (flatpak), Obsidian, Syncthing, Tailscale.
-- **Linux Mint**: if it detects Mint, it offers to run `mint.sh`, which customizes Cinnamon (theme, top panel, gestures, power, Plank, Conky, Grub). Run it from inside the desktop session.
+- **Optional extras** (picked in the checklist): TUI tools, git identity and `gh`, Go dev tools, kubectl, Ansible, DBeaver, MSSQL tools, Brave, AnyDesk, Teams and Remmina (flatpak), Obsidian, Syncthing, Tailscale.
+- **Linux Mint**: if it detects Mint, it offers to run `mint.sh`, which customizes Cinnamon (theme, top panel, gestures, power, Plank, Conky with the config in `conky/`, Grub). Run it from inside the desktop session; on its own it shows its own checklist.
 
 ## Prerequisites
 
@@ -40,9 +41,7 @@ Before running the setup, ensure you have the following files present in the sam
    ```bash
    ./setup.sh
    ```
-4. Follow the interactive prompt to select your operating system:
-   - Type `a` for Arch Linux
-   - Type `d` for Debian
+4. Enter your sudo password, tick what you want in the checklist (space toggles, Enter confirms), and leave it running.
 
 ## Post-Installation
 
