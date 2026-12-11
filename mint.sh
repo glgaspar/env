@@ -134,11 +134,15 @@ fi
 
 if want conky; then
     sudo apt install -y conky-all
-    # the config was made on the old laptop: point it at this machine's network interfaces
+    # the config was made on the old laptop: one CPU line per core here, and this machine's network interfaces
     mkdir -p ~/.config/conky
     wired=$(ls /sys/class/net | grep -m1 '^en')
     wifi=$(ls /sys/class/net | grep -m1 '^wl')
-    sed -e "s/enp2s0/${wired:-enp2s0}/g" -e "s/wlp0s20f3/${wifi:-wlp0s20f3}/g" conky/conky.conf > ~/.config/conky/conky.conf
+    awk -v n="$(nproc)" '
+        /^CPU[0-9]+ \$\{cpu/ { next }
+        /CPU1 \$\{cpu cpu1\}/ { for (i = 1; i <= n; i++) print (i == 1 ? "$font${color White}" : "") "CPU" i " ${cpu cpu" i "}% ${cpubar cpu" i "}"; next }
+        1' conky/conky.conf |
+        sed -e "s/enp2s0/${wired:-enp2s0}/g" -e "s/wlp0s20f3/${wifi:-wlp0s20f3}/g" > ~/.config/conky/conky.conf
     autostart conky "conky --daemonize --pause=1" 15
 fi
 
